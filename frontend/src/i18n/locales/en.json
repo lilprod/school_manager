@@ -15,7 +15,9 @@
     "logout": "Log out",
     "error": "Something went wrong",
     "noData": "No data",
-    "yes": "Yes"
+    "yes": "Yes",
+    "install": "Install app",
+    "offline": "Offline: only data you already viewed (report card, timetable, announcements) is available."
   },
   "auth": {
     "login": "Sign in",
@@ -58,7 +60,8 @@
     "groupFinance": "Finance",
     "terms": "Terms",
     "reportComments": "Report comments",
-    "gradingSettings": "Report card mentions"
+    "gradingSettings": "Report card mentions",
+    "openMenu": "Open menu"
   },
   "roles": {
     "SUPER_ADMIN": "Super admin",
@@ -406,5 +409,10 @@
     "noMention": "no mention",
     "errorRange": "Thresholds must be between 0 and 20.",
     "errorOrder": "Thresholds must satisfy: warning ≤ honor roll < encouragements < congratulations."
+  },
+  "notifications": {
+    "enable": "Enable notifications",
+    "disable": "Disable notifications",
+    "denied": "Notifications are blocked in your browser settings"
   }
 }

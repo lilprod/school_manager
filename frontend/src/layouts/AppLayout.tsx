@@ -1,7 +1,11 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { logoutRequest } from '../api/auth'
+import { clearOfflineCache, useInstallPrompt, useOnlineStatus } from '../lib/pwa'
 import { useDarkMode } from '../hooks/useDarkMode'
+import { usePushNotifications } from '../hooks/usePushNotifications'
+import { disablePush } from '../lib/push'
 import { useAuthStore } from '../stores/auth-store'
 import type { Role } from '../types'
 
@@ -87,14 +91,21 @@ export function AppLayout() {
   const navigate = useNavigate()
   const { user, refreshToken, clear } = useAuthStore()
   const { isDark, toggle } = useDarkMode()
+  const [menuOpen, setMenuOpen] = useState(false)
+  const online = useOnlineStatus()
+  const install = useInstallPrompt()
+  const push = usePushNotifications()
 
   const items = NAV_ITEMS.filter((item) => user && item.roles.includes(user.role))
 
   async function handleLogout() {
+    // Avant de perdre la session : sinon l'appareil resterait abonné au compte déconnecté.
+    await disablePush({ server: true }).catch(() => undefined)
     if (refreshToken) {
       await logoutRequest(refreshToken).catch(() => undefined)
     }
     clear()
+    void clearOfflineCache()
     navigate('/login', { replace: true })
   }
 
@@ -104,7 +115,18 @@ export function AppLayout() {
 
   return (
     <div className="flex min-h-screen bg-slate-50 dark:bg-slate-950">
-      <aside className="flex w-60 flex-col border-r border-slate-200 bg-white px-4 py-6 dark:border-slate-800 dark:bg-slate-900">
+      {menuOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-slate-900/50 md:hidden"
+          onClick={() => setMenuOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col overflow-y-auto border-r border-slate-200 bg-white px-4 py-6 transition-transform dark:border-slate-800 dark:bg-slate-900 md:static md:w-60 md:shrink-0 md:translate-x-0 ${
+          menuOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
         <h1 className="mb-8 px-2 text-lg font-semibold text-slate-900 dark:text-white">{t('app.name')}</h1>
         <nav className="flex flex-1 flex-col gap-1">
           {items.map((item, index) => (
@@ -116,6 +138,7 @@ export function AppLayout() {
               )}
               <NavLink
                 to={item.to}
+                onClick={() => setMenuOpen(false)}
                 className={({ isActive }) =>
                   `block rounded-lg px-3 py-2 text-sm font-medium transition ${
                     isActive
@@ -131,12 +154,22 @@ export function AppLayout() {
         </nav>
       </aside>
 
-      <div className="flex flex-1 flex-col">
-        <header className="flex items-center justify-between border-b border-slate-200 bg-white px-6 py-3 dark:border-slate-800 dark:bg-slate-900">
-          <div className="text-sm text-slate-500 dark:text-slate-400">
-            {user ? t(`roles.${user.role}`) : null}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 py-3 dark:border-slate-800 dark:bg-slate-900 sm:px-6">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setMenuOpen(true)}
+              aria-label={t('nav.openMenu')}
+              className="rounded-lg border border-slate-300 px-3 py-1 text-sm dark:border-slate-700 dark:text-white md:hidden"
+            >
+              ☰
+            </button>
+            <span className="hidden text-sm text-slate-500 dark:text-slate-400 sm:inline">
+              {user ? t(`roles.${user.role}`) : null}
+            </span>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3">
             <select
               value={i18n.language.startsWith('en') ? 'en' : 'fr'}
               onChange={(e) => changeLanguage(e.target.value)}
@@ -145,6 +178,34 @@ export function AppLayout() {
               <option value="fr">{t('language.fr')}</option>
               <option value="en">{t('language.en')}</option>
             </select>
+            {install && (
+              <button
+                type="button"
+                onClick={() => void install()}
+                className="rounded-lg border border-indigo-300 px-3 py-1 text-sm text-indigo-700 dark:border-indigo-500/40 dark:text-indigo-300"
+              >
+                {t('common.install')}
+              </button>
+            )}
+            {push.state !== 'unavailable' && (
+              <button
+                type="button"
+                onClick={() => void push.toggle()}
+                disabled={push.busy || push.state === 'denied'}
+                aria-pressed={push.state === 'on'}
+                aria-label={t(push.state === 'on' ? 'notifications.disable' : 'notifications.enable')}
+                title={t(
+                  push.state === 'denied'
+                    ? 'notifications.denied'
+                    : push.state === 'on'
+                      ? 'notifications.disable'
+                      : 'notifications.enable',
+                )}
+                className="rounded-lg border border-slate-300 px-3 py-1 text-sm disabled:opacity-50 dark:border-slate-700 dark:text-white"
+              >
+                {push.state === 'on' ? '🔔' : '🔕'}
+              </button>
+            )}
             <button
               type="button"
               onClick={toggle}
@@ -152,7 +213,7 @@ export function AppLayout() {
             >
               {isDark ? '☀️' : '🌙'}
             </button>
-            <span className="text-sm text-slate-700 dark:text-slate-200">
+            <span className="hidden text-sm text-slate-700 dark:text-slate-200 sm:inline">
               {user?.firstName} {user?.lastName}
             </span>
             <button
@@ -165,7 +226,13 @@ export function AppLayout() {
           </div>
         </header>
 
-        <main className="flex-1 p-6">
+        {!online && (
+          <div role="status" className="bg-amber-100 px-4 py-2 text-center text-sm text-amber-900 dark:bg-amber-500/20 dark:text-amber-200">
+            {t('common.offline')}
+          </div>
+        )}
+
+        <main className="min-w-0 flex-1 p-4 sm:p-6">
           <Outlet />
         </main>
       </div>

@@ -7,8 +7,8 @@ rapports, avec une couche SaaS (écoles, plans, abonnements manuels).
 
 Backend TypeScript/NestJS + PostgreSQL/Prisma, frontend React/TypeScript.
 Voir [État d'avancement](#état-davancement) pour ce qui est livré ou non
-(bibliothèque, transport et adaptation mobile ne sont pas encore
-développés) et la [Roadmap](#roadmap--prochaines-phases).
+(bibliothèque et transport ne sont pas encore développés) et la
+[Roadmap](#roadmap--prochaines-phases).
 
 ## Stack technique
 
@@ -64,6 +64,18 @@ cd frontend
 pnpm install
 pnpm dev   # http://localhost:5173 (proxy /api -> backend :3000)
 ```
+
+### Notifications push (optionnel)
+
+```bash
+cd backend
+pnpm exec web-push generate-vapid-keys
+# copier les deux clés dans backend/.env : VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY
+# (et VAPID_SUBJECT="mailto:contact@votre-ecole.fr")
+```
+
+Les notifications exigent HTTPS (ou `localhost`) et, sur iPhone, que
+l'application ait été ajoutée à l'écran d'accueil.
 
 ## Démarrage avec Docker Compose
 
@@ -149,9 +161,24 @@ pour illustrer le support des parents multi-écoles.
   trimestre) et créneaux par classe/matière/salle/surveillant avec
   détection des conflits (classe, salle, surveillant) ; consultation par
   l'élève et ses parents
-- **Interface** : tableaux de bord par rôle, FR/EN, mode sombre. Conçue
-  pour ordinateur : l'affichage sur téléphone n'a pas encore été adapté
-  ni testé (voir la PWA dans la roadmap)
+- **Interface** : tableaux de bord par rôle, FR/EN, mode sombre.
+  Utilisable sur téléphone : menu latéral en tiroir (bouton ☰), tableaux
+  qui défilent dans leur carte sans faire déborder la page
+- **Application installable (PWA)** : manifeste et icônes (installation sur
+  l'écran d'accueil, bouton « Installer l'application » quand le navigateur
+  le propose) et service worker qui garde la coque de l'application.
+  **Consultation hors ligne** des données déjà ouvertes : bulletin (élève ou
+  parent), emploi du temps et annonces ; une bannière signale l'absence de
+  réseau et ces données sont vidées à la déconnexion. Chaque build change
+  l'identifiant du service worker : les appareils se mettent à jour seuls et
+  les anciens fichiers sont supprimés du cache. Le service worker n'est
+  actif qu'en version construite (`pnpm build`), pas avec `pnpm dev`
+- **Notifications push (Web Push)** : cloche dans l'en-tête pour les activer
+  sur l'appareil ; une notification est envoyée à la réception d'un message
+  (sans son contenu, pour ne rien afficher sur l'écran verrouillé) et à la
+  publication d'une annonce (aux seules personnes qui peuvent la lire).
+  L'appareil est désabonné à la déconnexion. Nécessite des clés VAPID (voir
+  ci-dessous) ; sans elles, la cloche n'apparaît pas
 
 ### Plateforme SaaS (Phase 1.5)
 
@@ -184,8 +211,9 @@ pour illustrer le support des parents multi-écoles.
   l'enseignant, note plafonnée à la note maximale
 - **Communication** : messagerie directe entre utilisateurs (règles
   d'accès spécifiques au parent multi-écoles) avec annuaire de
-  contacts, annonces ciblées par rôle et/ou classe (un parent voit
-  celles de toutes les écoles de ses enfants), demandes de rendez-vous
+  contacts, annonces ciblées par rôle et/ou classe (une annonce visant une
+  classe n'est visible que par les élèves et parents de cette classe ; un
+  parent voit celles de toutes les écoles de ses enfants), demandes de rendez-vous
   parent-enseignant à choisir parmi les enseignants de la classe de
   l'enfant (confirmation/annulation/clôture)
 - **Finance (frais de scolarité)** : barèmes de frais, facturation
@@ -220,10 +248,10 @@ d'intégration automatisés ni d'intégration continue (CI).
 |---|---|
 | Administratif, élèves, enseignants/staff | Livré |
 | Académique (notes, coefficients, bulletin, examens, devoirs, programmes) | Livré |
-| Communication (messages, annonces, rendez-vous) | Livré, in-app uniquement (pas d'e-mail/SMS/push) |
+| Communication (messages, annonces, rendez-vous) | Livré : in-app et notifications push (pas d'e-mail ni de SMS) |
 | Finance (frais de scolarité, dépenses) et rapports CSV/PDF | Livré |
 | Plateforme SaaS (écoles, plans, abonnements, paiements manuels) | Livré, quotas et expiration des essais non appliqués |
-| Application mobile (PWA) | Décidée, non commencée |
+| Application mobile (PWA) | Livrée : interface mobile, installation, hors ligne (bulletin, emploi du temps, annonces), notifications push ; jamais essayée sur un vrai téléphone |
 | Bibliothèque | Non développée |
 | Transport | Non développé |
 | Docker Compose | Écrit, jamais exécuté |
@@ -238,12 +266,10 @@ suggérées :
 
 - **Phase 2** : bibliothèque (catalogue, prêts/retours, retards,
   réservations, historique par élève)
-- **Application mobile — décision : PWA** (et non React Native) : un seul
-  code, installable sur l'écran d'accueil. Reste à faire : interface
-  réellement utilisable sur téléphone (menu latéral actuellement fixe,
-  jamais testé sur petit écran), manifeste et icônes, service worker,
-  consultation hors ligne légère (ex. bulletin). Limite connue : notifications
-  push moins fiables sur iPhone
+- **PWA — reste à faire** : essai sur de vrais appareils (iPhone, Android),
+  consultation hors ligne des autres écrans (présences, factures, examens),
+  saisie hors ligne avec envoi différé, icônes et captures dédiées aux
+  boutiques d'applications si une publication est envisagée
 - **Phase 3** : transport (véhicules, chauffeurs, lignes et arrêts,
   affectation des élèves, frais rattachés à la facturation ; suivi GPS en
   dernier), analytics avancés (tableaux de bord BI), intégration paiement
@@ -263,11 +289,14 @@ Hors scope, noté pour plus tard (voir `docs/delegation/00-OVERVIEW.md` et
 - Export Excel natif (`.xlsx`) — les rapports tabulaires sont en CSV
 - Pièces jointes de fichiers réels (devoirs, messages) — texte/URL
   uniquement en v1, pas d'intégration S3/Cloudinary
-- Notifications push/email/SMS pour messages et annonces — in-app
-  uniquement (lecture au prochain login)
+- Notifications par e-mail et SMS (le push navigateur est en place)
 
 ## Sécurité
 
+- Notifications push : l'adresse d'abonnement fournie par un utilisateur n'est
+  acceptée que si elle appartient à un service de push connu (Google, Mozilla,
+  Apple, Microsoft), sans quoi le serveur pourrait être amené à contacter une
+  adresse interne ; l'abonnement est supprimé à la déconnexion
 - Mots de passe hachés (bcrypt), jamais retournés par l'API : un
   intercepteur global retire `passwordHash`/`tokenHash` de toute réponse,
   même imbriquée dans une relation

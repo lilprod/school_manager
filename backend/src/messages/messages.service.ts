@@ -1,6 +1,7 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { User } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { PushService } from '../push/push.service.js';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.js';
 import type { SendMessageDto } from './dto/send-message.dto.js';
 
@@ -13,12 +14,15 @@ const senderSelect = {
 
 @Injectable()
 export class MessagesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly push: PushService,
+  ) {}
 
   async send(sender: AuthenticatedUser, dto: SendMessageDto) {
     await this.assertCanMessage(sender, dto.recipientId);
 
-    return this.prisma.message.create({
+    const message = await this.prisma.message.create({
       data: {
         senderId: sender.id,
         recipientId: dto.recipientId,
@@ -26,6 +30,14 @@ export class MessagesService {
       },
       include: { sender: { select: senderSelect }, recipient: { select: senderSelect } },
     });
+
+    // Le contenu n'est volontairement pas inclus : il s'afficherait sur l'écran verrouillé.
+    this.push.notifyUsers([message.recipientId], {
+      title: `${message.sender.firstName} ${message.sender.lastName}`,
+      body: 'Nouveau message',
+      url: '/messages',
+    });
+    return message;
   }
 
   async findInbox(userId: string) {

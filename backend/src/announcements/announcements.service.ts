@@ -1,6 +1,7 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { AnnouncementAudience } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { PushService } from '../push/push.service.js';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.js';
 import type { CreateAnnouncementDto } from './dto/create-announcement.dto.js';
 
@@ -13,7 +14,10 @@ const authorSelect = {
 
 @Injectable()
 export class AnnouncementsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly push: PushService,
+  ) {}
 
   async create(schoolId: string, authorId: string, dto: CreateAnnouncementDto) {
     const audience = dto.audience ?? AnnouncementAudience.ALL;
@@ -35,7 +39,7 @@ export class AnnouncementsService {
       await this.assertTeacherCanTarget(authorId, audience, dto.classGroupId);
     }
 
-    return this.prisma.announcement.create({
+    const announcement = await this.prisma.announcement.create({
       data: {
         schoolId,
         authorId,
@@ -46,6 +50,75 @@ export class AnnouncementsService {
       },
       include: { author: { select: authorSelect } },
     });
+
+    if (this.push.enabled) {
+      void this.recipientIds(schoolId, authorId, audience, dto.classGroupId)
+        .then((ids) =>
+          this.push.notifyUsers(ids, {
+            title: announcement.title,
+            body: `Nouvelle annonce de ${announcement.author.firstName} ${announcement.author.lastName}`,
+            url: '/announcements',
+          }),
+        )
+        .catch(() => undefined);
+    }
+    return announcement;
+  }
+
+  /**
+   * Utilisateurs pour qui l'annonce est visible (mêmes règles que `findAllForUser`
+   * / `findAllForParent`) : administrateurs et enseignants de l'école, plus les
+   * élèves et/ou parents de l'audience ciblée, limités aux membres de la classe
+   * si l'annonce en cible une. L'auteur n'est pas notifié.
+   */
+  private async recipientIds(
+    schoolId: string,
+    authorId: string,
+    audience: AnnouncementAudience,
+    classGroupId?: string,
+  ): Promise<string[]> {
+    const ids = new Set<string>();
+    const staff = await this.prisma.user.findMany({
+      where: { schoolId, isActive: true, role: { in: ['ADMIN', 'TEACHER'] } },
+      select: { id: true },
+    });
+    staff.forEach((u) => ids.add(u.id));
+
+    const wantsStudents = audience === AnnouncementAudience.ALL || audience === AnnouncementAudience.STUDENT;
+    const wantsParents = audience === AnnouncementAudience.ALL || audience === AnnouncementAudience.PARENT;
+
+    if (classGroupId) {
+      const enrollments = await this.prisma.enrollment.findMany({
+        where: { classGroupId },
+        select: {
+          student: {
+            select: { userId: true, guardians: { select: { parent: { select: { userId: true } } } } },
+          },
+        },
+      });
+      for (const e of enrollments) {
+        if (wantsStudents) ids.add(e.student.userId);
+        if (wantsParents) e.student.guardians.forEach((g) => ids.add(g.parent.userId));
+      }
+    } else {
+      if (wantsStudents) {
+        const students = await this.prisma.user.findMany({
+          where: { schoolId, isActive: true, role: 'STUDENT' },
+          select: { id: true },
+        });
+        students.forEach((u) => ids.add(u.id));
+      }
+      if (wantsParents) {
+        const parents = await this.prisma.parentProfile.findMany({
+          where: { children: { some: { student: { user: { schoolId } } } }, user: { isActive: true } },
+          select: { userId: true },
+        });
+        parents.forEach((p) => ids.add(p.userId));
+      }
+    }
+
+    ids.delete(authorId);
+    return [...ids];
   }
 
   async findAllForUser(schoolId: string, user: AuthenticatedUser) {
@@ -58,14 +131,15 @@ export class AnnouncementsService {
     }
 
     const classGroupIds = await this.resolveClassGroupIds(schoolId, user);
+    const audiences = [AnnouncementAudience.ALL, this.roleToAudience(user.role)];
 
+    // Une annonce ciblant une classe n'est visible que par les membres de cette classe.
     return this.prisma.announcement.findMany({
       where: {
         schoolId,
         OR: [
-          { audience: AnnouncementAudience.ALL },
-          { audience: this.roleToAudience(user.role) },
-          ...(classGroupIds.length > 0 ? [{ classGroupId: { in: classGroupIds } }] : []),
+          { classGroupId: null, audience: { in: audiences } },
+          ...(classGroupIds.length > 0 ? [{ classGroupId: { in: classGroupIds }, audience: { in: audiences } }] : []),
         ],
       },
       include: { author: { select: authorSelect } },
@@ -106,9 +180,15 @@ export class AnnouncementsService {
         OR: Array.from(classGroupIdsBySchool, ([schoolId, classGroupIds]) => ({
           schoolId,
           OR: [
-            { audience: AnnouncementAudience.ALL },
-            { audience: AnnouncementAudience.PARENT },
-            ...(classGroupIds.length > 0 ? [{ classGroupId: { in: classGroupIds } }] : []),
+            { classGroupId: null, audience: { in: [AnnouncementAudience.ALL, AnnouncementAudience.PARENT] } },
+            ...(classGroupIds.length > 0
+              ? [
+                  {
+                    classGroupId: { in: classGroupIds },
+                    audience: { in: [AnnouncementAudience.ALL, AnnouncementAudience.PARENT] },
+                  },
+                ]
+              : []),
           ],
         })),
       },

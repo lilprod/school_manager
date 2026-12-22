@@ -39,6 +39,7 @@ import { ClassCoefficientsModule } from './class-coefficients/class-coefficients
 import { ReportCommentsModule } from './report-comments/report-comments.module.js';
 import { ExamsModule } from './exams/exams.module.js';
 import { GradingSettingsModule } from './grading-settings/grading-settings.module.js';
+import { PushModule } from './push/push.module.js';
 
 @Module({
   imports: [
@@ -78,6 +79,7 @@ import { GradingSettingsModule } from './grading-settings/grading-settings.modul
     ReportCommentsModule,
     ExamsModule,
     GradingSettingsModule,
+    PushModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },

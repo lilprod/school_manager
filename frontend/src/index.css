@@ -9,3 +9,19 @@
 body {
   @apply bg-slate-50 text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100;
 }
+
+/* Mobile : un tableau garde la largeur de son contenu et défile dans sa carte
+   (voir `overflow-x-auto` de Card) au lieu d'écraser ses colonnes. */
+table {
+  min-width: max-content;
+}
+
+th,
+td {
+  padding-right: 1rem;
+}
+
+th:last-child,
+td:last-child {
+  padding-right: 0;
+}

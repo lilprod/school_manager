@@ -15,7 +15,9 @@
     "logout": "Déconnexion",
     "error": "Une erreur est survenue",
     "noData": "Aucune donnée",
-    "yes": "Oui"
+    "yes": "Oui",
+    "install": "Installer l'application",
+    "offline": "Hors ligne : seules les données déjà consultées (bulletin, emploi du temps, annonces) sont disponibles."
   },
   "auth": {
     "login": "Connexion",
@@ -58,7 +60,8 @@
     "groupFinance": "Finance",
     "terms": "Trimestres",
     "reportComments": "Appréciations",
-    "gradingSettings": "Mentions du bulletin"
+    "gradingSettings": "Mentions du bulletin",
+    "openMenu": "Ouvrir le menu"
   },
   "roles": {
     "SUPER_ADMIN": "Super-administrateur",
@@ -406,5 +409,10 @@
     "noMention": "aucune mention",
     "errorRange": "Les seuils doivent être compris entre 0 et 20.",
     "errorOrder": "Les seuils doivent respecter : avertissement ≤ tableau d'honneur < encouragements < félicitations."
+  },
+  "notifications": {
+    "enable": "Activer les notifications",
+    "disable": "Désactiver les notifications",
+    "denied": "Notifications bloquées dans les réglages du navigateur"
   }
 }

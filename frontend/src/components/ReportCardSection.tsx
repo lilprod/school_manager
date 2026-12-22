@@ -50,6 +50,7 @@ export function ReportCardSection({ studentId, academicYearId }: Props) {
 
       {reportCard.data && reportCard.data.subjects.length > 0 ? (
         <>
+          <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="text-slate-500 dark:text-slate-400">
@@ -75,6 +76,7 @@ export function ReportCardSection({ studentId, academicYearId }: Props) {
               ))}
             </tbody>
           </table>
+          </div>
           <p className="mt-3 text-sm font-semibold text-slate-900 dark:text-white">
             {t('dashboard.overallAverage')} : {reportCard.data.overallAverage}/20
           </p>

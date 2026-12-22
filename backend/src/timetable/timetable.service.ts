@@ -34,7 +34,14 @@ export class TimetableService {
         teacherId: query.teacherId,
         academicYearId: query.academicYearId,
       },
-      include: { classGroup: true, subject: true, teacher: true, room: true, academicYear: true },
+      include: {
+        classGroup: true,
+        subject: true,
+        // La page affiche le nom de l'enseignant : sans `user`, elle plante dès qu'un créneau existe.
+        teacher: { include: { user: { select: { id: true, firstName: true, lastName: true } } } },
+        room: true,
+        academicYear: true,
+      },
       orderBy: [{ dayOfWeek: 'asc' }, { startTime: 'asc' }],
     });
   }
@@ -42,7 +49,14 @@ export class TimetableService {
   async findOne(schoolId: string, id: string) {
     const slot = await this.prisma.timetableSlot.findFirst({
       where: { id, classGroup: { schoolId } },
-      include: { classGroup: true, subject: true, teacher: true, room: true, academicYear: true },
+      include: {
+        classGroup: true,
+        subject: true,
+        // La page affiche le nom de l'enseignant : sans `user`, elle plante dès qu'un créneau existe.
+        teacher: { include: { user: { select: { id: true, firstName: true, lastName: true } } } },
+        room: true,
+        academicYear: true,
+      },
     });
     if (!slot) {
       throw new NotFoundException('Créneau introuvable.');

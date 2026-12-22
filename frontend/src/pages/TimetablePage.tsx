@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
+import { useAuthStore } from '../stores/auth-store'
 import { fetchAcademicYears, fetchClassGroups, fetchSubjects } from '../api/academic'
 import { fetchRooms } from '../api/rooms'
 import { fetchTeachers } from '../api/teachers'
@@ -23,6 +24,8 @@ const DAYS = [1, 2, 3, 4, 5, 6, 7]
 export default function TimetablePage() {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
+  // L'API réserve la création et la suppression de créneaux à l'administrateur.
+  const isAdmin = useAuthStore((s) => s.user?.role === 'ADMIN')
   const [showForm, setShowForm] = useState(false)
   const [classGroupId, setClassGroupId] = useState('')
   const [academicYearId, setAcademicYearId] = useState('')
@@ -90,14 +93,16 @@ export default function TimetablePage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold text-slate-900 dark:text-white">{t('timetable.title')}</h1>
-        <button
-          type="button"
-          disabled={!canCreate}
-          onClick={() => setShowForm((v) => !v)}
-          className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-60"
-        >
-          {t('timetable.create')}
-        </button>
+        {isAdmin && (
+          <button
+            type="button"
+            disabled={!canCreate}
+            onClick={() => setShowForm((v) => !v)}
+            className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-60"
+          >
+            {t('timetable.create')}
+          </button>
+        )}
       </div>
 
       <div className="flex flex-wrap gap-3">
@@ -127,7 +132,7 @@ export default function TimetablePage() {
         </select>
       </div>
 
-      {showForm && canCreate && (
+      {isAdmin && showForm && canCreate && (
         <Card>
           {createMutation.isError && (
             <p className="mb-3 text-sm text-red-600">
@@ -218,13 +223,15 @@ export default function TimetablePage() {
                         <span className="font-medium text-slate-900 dark:text-white">
                           {slot.startTime} - {slot.endTime}
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => deleteMutation.mutate(slot.id)}
-                          className="text-xs font-medium text-red-600 hover:text-red-500"
-                        >
-                          {t('common.delete')}
-                        </button>
+                        {isAdmin && (
+                          <button
+                            type="button"
+                            onClick={() => deleteMutation.mutate(slot.id)}
+                            className="text-xs font-medium text-red-600 hover:text-red-500"
+                          >
+                            {t('common.delete')}
+                          </button>
+                        )}
                       </div>
                       <p className="text-slate-700 dark:text-slate-300">{slot.subject?.name}</p>
                       <p className="text-slate-500 dark:text-slate-400">
