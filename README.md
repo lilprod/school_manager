@@ -235,8 +235,18 @@ pnpm test:e2e    # squelette e2e uniquement (2 tests de base), pas de parcours m
 pnpm build && pnpm lint
 
 cd ../frontend
+pnpm check:i18n  # fr.json et en.json ont les mêmes clés
+pnpm lint
 pnpm build       # vérification TypeScript + build
 ```
+
+**Intégration continue** (`.github/workflows/ci.yml`) : à chaque pull request et
+à chaque push sur `main`, GitHub Actions valide le schéma Prisma, lance lint,
+build et tests unitaires du backend, puis la parité des traductions, le lint et
+le build du frontend. Elle n'exécute pas les tests e2e, qui exigent une base de
+données, ni les parcours navigateur (PWA, hors ligne) vérifiés à la main. Le
+workflow n'a jamais tourné sur GitHub : ses commandes ont été essayées en local,
+pas le workflow lui-même.
 
 Le flux applicatif a été vérifié manuellement en navigateur réel
 (Playwright) et par appels API, mais il n'existe pas encore de tests
