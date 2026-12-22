@@ -67,9 +67,9 @@ export class AnnouncementsService {
 
   /**
    * Utilisateurs pour qui l'annonce est visible (mêmes règles que `findAllForUser`
-   * / `findAllForParent`) : administrateurs et enseignants de l'école, audience
-   * ciblée (les parents sont rattachés à l'école par leurs enfants), et élèves
-   * et parents de la classe ciblée. L'auteur n'est pas notifié.
+   * / `findAllForParent`) : administrateurs et enseignants de l'école, plus les
+   * élèves et/ou parents de l'audience ciblée, limités aux membres de la classe
+   * si l'annonce en cible une. L'auteur n'est pas notifié.
    */
   private async recipientIds(
     schoolId: string,
@@ -78,23 +78,14 @@ export class AnnouncementsService {
     classGroupId?: string,
   ): Promise<string[]> {
     const ids = new Set<string>();
-    const roles = new Set<'ADMIN' | 'TEACHER' | 'STUDENT'>(['ADMIN', 'TEACHER']);
-    if (audience === AnnouncementAudience.ALL || audience === AnnouncementAudience.STUDENT) {
-      roles.add('STUDENT');
-    }
-    const users = await this.prisma.user.findMany({
-      where: { schoolId, isActive: true, role: { in: [...roles] } },
+    const staff = await this.prisma.user.findMany({
+      where: { schoolId, isActive: true, role: { in: ['ADMIN', 'TEACHER'] } },
       select: { id: true },
     });
-    users.forEach((u) => ids.add(u.id));
+    staff.forEach((u) => ids.add(u.id));
 
-    if (audience === AnnouncementAudience.ALL || audience === AnnouncementAudience.PARENT) {
-      const parents = await this.prisma.parentProfile.findMany({
-        where: { children: { some: { student: { user: { schoolId } } } }, user: { isActive: true } },
-        select: { userId: true },
-      });
-      parents.forEach((p) => ids.add(p.userId));
-    }
+    const wantsStudents = audience === AnnouncementAudience.ALL || audience === AnnouncementAudience.STUDENT;
+    const wantsParents = audience === AnnouncementAudience.ALL || audience === AnnouncementAudience.PARENT;
 
     if (classGroupId) {
       const enrollments = await this.prisma.enrollment.findMany({
@@ -106,8 +97,23 @@ export class AnnouncementsService {
         },
       });
       for (const e of enrollments) {
-        ids.add(e.student.userId);
-        e.student.guardians.forEach((g) => ids.add(g.parent.userId));
+        if (wantsStudents) ids.add(e.student.userId);
+        if (wantsParents) e.student.guardians.forEach((g) => ids.add(g.parent.userId));
+      }
+    } else {
+      if (wantsStudents) {
+        const students = await this.prisma.user.findMany({
+          where: { schoolId, isActive: true, role: 'STUDENT' },
+          select: { id: true },
+        });
+        students.forEach((u) => ids.add(u.id));
+      }
+      if (wantsParents) {
+        const parents = await this.prisma.parentProfile.findMany({
+          where: { children: { some: { student: { user: { schoolId } } } }, user: { isActive: true } },
+          select: { userId: true },
+        });
+        parents.forEach((p) => ids.add(p.userId));
       }
     }
 
@@ -125,14 +131,15 @@ export class AnnouncementsService {
     }
 
     const classGroupIds = await this.resolveClassGroupIds(schoolId, user);
+    const audiences = [AnnouncementAudience.ALL, this.roleToAudience(user.role)];
 
+    // Une annonce ciblant une classe n'est visible que par les membres de cette classe.
     return this.prisma.announcement.findMany({
       where: {
         schoolId,
         OR: [
-          { audience: AnnouncementAudience.ALL },
-          { audience: this.roleToAudience(user.role) },
-          ...(classGroupIds.length > 0 ? [{ classGroupId: { in: classGroupIds } }] : []),
+          { classGroupId: null, audience: { in: audiences } },
+          ...(classGroupIds.length > 0 ? [{ classGroupId: { in: classGroupIds }, audience: { in: audiences } }] : []),
         ],
       },
       include: { author: { select: authorSelect } },
@@ -173,9 +180,15 @@ export class AnnouncementsService {
         OR: Array.from(classGroupIdsBySchool, ([schoolId, classGroupIds]) => ({
           schoolId,
           OR: [
-            { audience: AnnouncementAudience.ALL },
-            { audience: AnnouncementAudience.PARENT },
-            ...(classGroupIds.length > 0 ? [{ classGroupId: { in: classGroupIds } }] : []),
+            { classGroupId: null, audience: { in: [AnnouncementAudience.ALL, AnnouncementAudience.PARENT] } },
+            ...(classGroupIds.length > 0
+              ? [
+                  {
+                    classGroupId: { in: classGroupIds },
+                    audience: { in: [AnnouncementAudience.ALL, AnnouncementAudience.PARENT] },
+                  },
+                ]
+              : []),
           ],
         })),
       },

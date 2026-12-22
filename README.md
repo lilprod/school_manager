@@ -211,8 +211,9 @@ pour illustrer le support des parents multi-écoles.
   l'enseignant, note plafonnée à la note maximale
 - **Communication** : messagerie directe entre utilisateurs (règles
   d'accès spécifiques au parent multi-écoles) avec annuaire de
-  contacts, annonces ciblées par rôle et/ou classe (un parent voit
-  celles de toutes les écoles de ses enfants), demandes de rendez-vous
+  contacts, annonces ciblées par rôle et/ou classe (une annonce visant une
+  classe n'est visible que par les élèves et parents de cette classe ; un
+  parent voit celles de toutes les écoles de ses enfants), demandes de rendez-vous
   parent-enseignant à choisir parmi les enseignants de la classe de
   l'enfant (confirmation/annulation/clôture)
 - **Finance (frais de scolarité)** : barèmes de frais, facturation
