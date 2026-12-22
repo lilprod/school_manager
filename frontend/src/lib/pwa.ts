@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-const API_CACHE = 'api-reportcard'
+const API_CACHE = 'api-offline'
 
 /** Enregistre le service worker (production uniquement, HTTPS ou localhost). */
 export function registerServiceWorker() {

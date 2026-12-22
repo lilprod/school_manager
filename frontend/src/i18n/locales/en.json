@@ -17,7 +17,7 @@
     "noData": "No data",
     "yes": "Yes",
     "install": "Install app",
-    "offline": "Offline: only pages already opened and the last report card viewed are available."
+    "offline": "Offline: only data you already viewed (report card, timetable, announcements) is available."
   },
   "auth": {
     "login": "Sign in",
@@ -409,5 +409,10 @@
     "noMention": "no mention",
     "errorRange": "Thresholds must be between 0 and 20.",
     "errorOrder": "Thresholds must satisfy: warning ≤ honor roll < encouragements < congratulations."
+  },
+  "notifications": {
+    "enable": "Enable notifications",
+    "disable": "Disable notifications",
+    "denied": "Notifications are blocked in your browser settings"
   }
 }

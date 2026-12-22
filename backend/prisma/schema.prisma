@@ -208,9 +208,10 @@ model User {
   teacherProfile TeacherProfile?
   parentProfile  ParentProfile?
 
-  refreshTokens    RefreshToken[]
-  auditLogs        AuditLog[]
-  recordedPayments Payment[]
+  refreshTokens     RefreshToken[]
+  pushSubscriptions PushSubscription[]
+  auditLogs         AuditLog[]
+  recordedPayments  Payment[]
 
   sentMessages          Message[]      @relation("SentMessages")
   receivedMessages      Message[]      @relation("ReceivedMessages")
@@ -776,4 +777,16 @@ model GradingSettings {
   honorRollMin       Float    @default(12)
   warningBelow       Float    @default(8)
   updatedAt          DateTime @updatedAt
+}
+
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+
+  @@index([userId])
 }

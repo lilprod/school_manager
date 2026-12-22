@@ -1,23 +1,29 @@
 /* Service worker — coque applicative + bulletin consultable hors ligne.
  * Seules les requêtes GET same-origin sont gérées. Les réponses d'API ne sont
- * mises en cache que pour le bulletin et ses prérequis (profil, enfants,
- * années scolaires) ; ce cache est vidé à la
+ * mises en cache que pour les lectures listées dans OFFLINE_API ; ce cache est vidé à la
  * déconnexion (voir src/lib/pwa.ts) pour qu'un autre utilisateur du même
  * appareil ne puisse pas le relire. */
-const VERSION = 'v1'
+// Remplacé à chaque build par l'empreinte des fichiers (voir vite.config.ts).
+const VERSION = '__BUILD_ID__'
 const SHELL_CACHE = `shell-${VERSION}`
 const ASSET_CACHE = `assets-${VERSION}`
-const API_CACHE = 'api-reportcard'
+// Non versionné : les données consultées survivent aux mises à jour de l'application.
+const API_CACHE = 'api-offline'
 // Le serveur répond avec « Vary: Origin » : sans cela, les fichiers préchargés
 // (requête du service worker) ne correspondraient pas aux requêtes de la page.
 const MATCH_OPTIONS = { ignoreVary: true }
 
-// Données strictement nécessaires pour ré-afficher le bulletin hors ligne.
+// Lectures conservées pour une consultation hors ligne : bulletin, emploi du
+// temps, annonces et les listes dont leurs pages ont besoin pour s'afficher.
 const OFFLINE_API = [
   /^\/api\/grades\/student\/[^/]+\/report-card$/,
   /^\/api\/students\/me\/profile$/,
   /^\/api\/students\/my-children$/,
   /^\/api\/academic-years$/,
+  /^\/api\/class-groups$/,
+  /^\/api\/subjects$/,
+  /^\/api\/timetable$/,
+  /^\/api\/announcements$/,
 ]
 
 // Précharge la page d'entrée et les fichiers JS/CSS qu'elle référence : au tout
@@ -93,4 +99,41 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/icons/')) {
     event.respondWith(cacheFirst(request, ASSET_CACHE))
   }
+})
+
+// --- Notifications push -------------------------------------------------
+
+self.addEventListener('push', (event) => {
+  let data = {}
+  try {
+    data = event.data ? event.data.json() : {}
+  } catch {
+    // charge utile illisible : on affiche tout de même un message générique
+  }
+  const title = typeof data.title === 'string' && data.title ? data.title : "Gestion d'École"
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: typeof data.body === 'string' ? data.body : '',
+      icon: '/icons/icon-192.png',
+      badge: '/icons/icon-192.png',
+      data: { url: typeof data.url === 'string' ? data.url : '/dashboard' },
+    }),
+  )
+})
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const raw = event.notification.data && event.notification.data.url
+  // Uniquement un chemin interne : jamais d'adresse externe issue de la charge utile.
+  const path = typeof raw === 'string' && raw.startsWith('/') && !raw.startsWith('//') ? raw : '/dashboard'
+  const target = new URL(path, self.location.origin).href
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
+      const open = windows.find((w) => 'focus' in w)
+      if (open) {
+        return open.navigate(target).then((w) => (w ? w.focus() : undefined))
+      }
+      return self.clients.openWindow(target)
+    }),
+  )
 })

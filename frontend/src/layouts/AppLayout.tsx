@@ -4,6 +4,8 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { logoutRequest } from '../api/auth'
 import { clearOfflineCache, useInstallPrompt, useOnlineStatus } from '../lib/pwa'
 import { useDarkMode } from '../hooks/useDarkMode'
+import { usePushNotifications } from '../hooks/usePushNotifications'
+import { disablePush } from '../lib/push'
 import { useAuthStore } from '../stores/auth-store'
 import type { Role } from '../types'
 
@@ -92,10 +94,13 @@ export function AppLayout() {
   const [menuOpen, setMenuOpen] = useState(false)
   const online = useOnlineStatus()
   const install = useInstallPrompt()
+  const push = usePushNotifications()
 
   const items = NAV_ITEMS.filter((item) => user && item.roles.includes(user.role))
 
   async function handleLogout() {
+    // Avant de perdre la session : sinon l'appareil resterait abonné au compte déconnecté.
+    await disablePush({ server: true }).catch(() => undefined)
     if (refreshToken) {
       await logoutRequest(refreshToken).catch(() => undefined)
     }
@@ -180,6 +185,25 @@ export function AppLayout() {
                 className="rounded-lg border border-indigo-300 px-3 py-1 text-sm text-indigo-700 dark:border-indigo-500/40 dark:text-indigo-300"
               >
                 {t('common.install')}
+              </button>
+            )}
+            {push.state !== 'unavailable' && (
+              <button
+                type="button"
+                onClick={() => void push.toggle()}
+                disabled={push.busy || push.state === 'denied'}
+                aria-pressed={push.state === 'on'}
+                aria-label={t(push.state === 'on' ? 'notifications.disable' : 'notifications.enable')}
+                title={t(
+                  push.state === 'denied'
+                    ? 'notifications.denied'
+                    : push.state === 'on'
+                      ? 'notifications.disable'
+                      : 'notifications.enable',
+                )}
+                className="rounded-lg border border-slate-300 px-3 py-1 text-sm disabled:opacity-50 dark:border-slate-700 dark:text-white"
+              >
+                {push.state === 'on' ? '🔔' : '🔕'}
               </button>
             )}
             <button

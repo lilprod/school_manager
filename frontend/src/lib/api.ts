@@ -1,5 +1,6 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import { useAuthStore } from '../stores/auth-store'
+import { disablePush } from './push'
 import { clearOfflineCache } from './pwa'
 
 export const api = axios.create({ baseURL: '/api' })
@@ -45,6 +46,7 @@ api.interceptors.response.use(
       } catch {
         useAuthStore.getState().clear()
         void clearOfflineCache()
+        void disablePush({ server: false }).catch(() => undefined)
         window.location.href = '/login'
       }
     }
