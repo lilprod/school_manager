@@ -7,8 +7,8 @@ rapports, avec une couche SaaS (écoles, plans, abonnements manuels).
 
 Backend TypeScript/NestJS + PostgreSQL/Prisma, frontend React/TypeScript.
 Voir [État d'avancement](#état-davancement) pour ce qui est livré ou non
-(bibliothèque, transport et adaptation mobile ne sont pas encore
-développés) et la [Roadmap](#roadmap--prochaines-phases).
+(bibliothèque et transport ne sont pas encore développés) et la
+[Roadmap](#roadmap--prochaines-phases).
 
 ## Stack technique
 
@@ -149,9 +149,16 @@ pour illustrer le support des parents multi-écoles.
   trimestre) et créneaux par classe/matière/salle/surveillant avec
   détection des conflits (classe, salle, surveillant) ; consultation par
   l'élève et ses parents
-- **Interface** : tableaux de bord par rôle, FR/EN, mode sombre. Conçue
-  pour ordinateur : l'affichage sur téléphone n'a pas encore été adapté
-  ni testé (voir la PWA dans la roadmap)
+- **Interface** : tableaux de bord par rôle, FR/EN, mode sombre.
+  Utilisable sur téléphone : menu latéral en tiroir (bouton ☰), tableaux
+  qui défilent dans leur carte sans faire déborder la page
+- **Application installable (PWA)** : manifeste et icônes (installation sur
+  l'écran d'accueil, bouton « Installer l'application » quand le navigateur
+  le propose), service worker qui garde la coque de l'application et permet
+  de **relire hors ligne le dernier bulletin consulté** (élève ou parent) ;
+  une bannière signale l'absence de réseau. Ces données hors ligne sont
+  vidées à la déconnexion. Le service worker n'est actif qu'en version
+  construite (`pnpm build`), pas avec `pnpm dev`
 
 ### Plateforme SaaS (Phase 1.5)
 
@@ -223,7 +230,7 @@ d'intégration automatisés ni d'intégration continue (CI).
 | Communication (messages, annonces, rendez-vous) | Livré, in-app uniquement (pas d'e-mail/SMS/push) |
 | Finance (frais de scolarité, dépenses) et rapports CSV/PDF | Livré |
 | Plateforme SaaS (écoles, plans, abonnements, paiements manuels) | Livré, quotas et expiration des essais non appliqués |
-| Application mobile (PWA) | Décidée, non commencée |
+| Application mobile (PWA) | Livrée : interface mobile, installation, bulletin hors ligne ; notifications push à faire |
 | Bibliothèque | Non développée |
 | Transport | Non développé |
 | Docker Compose | Écrit, jamais exécuté |
@@ -238,12 +245,11 @@ suggérées :
 
 - **Phase 2** : bibliothèque (catalogue, prêts/retours, retards,
   réservations, historique par élève)
-- **Application mobile — décision : PWA** (et non React Native) : un seul
-  code, installable sur l'écran d'accueil. Reste à faire : interface
-  réellement utilisable sur téléphone (menu latéral actuellement fixe,
-  jamais testé sur petit écran), manifeste et icônes, service worker,
-  consultation hors ligne légère (ex. bulletin). Limite connue : notifications
-  push moins fiables sur iPhone
+- **PWA — reste à faire** : notifications push (moins fiables sur iPhone),
+  consultation hors ligne d'autres écrans que le bulletin (emploi du temps,
+  annonces), mise à jour du service worker à chaque déploiement (les anciens
+  fichiers de l'application restent en cache), icônes et captures dédiées
+  aux boutiques d'applications si une publication est envisagée
 - **Phase 3** : transport (véhicules, chauffeurs, lignes et arrêts,
   affectation des élèves, frais rattachés à la facturation ; suivi GPS en
   dernier), analytics avancés (tableaux de bord BI), intégration paiement

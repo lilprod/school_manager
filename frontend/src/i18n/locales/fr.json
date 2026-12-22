@@ -15,7 +15,9 @@
     "logout": "Déconnexion",
     "error": "Une erreur est survenue",
     "noData": "Aucune donnée",
-    "yes": "Oui"
+    "yes": "Oui",
+    "install": "Installer l'application",
+    "offline": "Hors ligne : seules les pages déjà ouvertes et le dernier bulletin consulté sont disponibles."
   },
   "auth": {
     "login": "Connexion",
@@ -58,7 +60,8 @@
     "groupFinance": "Finance",
     "terms": "Trimestres",
     "reportComments": "Appréciations",
-    "gradingSettings": "Mentions du bulletin"
+    "gradingSettings": "Mentions du bulletin",
+    "openMenu": "Ouvrir le menu"
   },
   "roles": {
     "SUPER_ADMIN": "Super-administrateur",
